@@ -1,0 +1,31 @@
+- name: Snowflake Actions
+  # You may pin to the exact commit or the version.
+  # uses: snowflakedb/snowflake-actions@1160898243c351349621a6c2bac2e455ab1077b2
+  uses: snowflakedb/snowflake-actions@v3.3.1
+  with:
+    # Install the Snowflake CLI (snow).
+    snowflake-cli: # optional, default is true
+    # Install the Cortex Code CLI (cortex). Public preview.
+    cortex-code: # optional, default is false
+    # Snowflake CLI version (by default, installs the latest version)
+    cli-version: # optional
+    # Path to the default config file
+    default-config-file-path: # optional, default is ./config.toml
+    # GitHub branch, tag, or commit to install the Snowflake CLI from (if set, installs from GitHub; otherwise, installs from PyPI)
+    custom-github-ref: # optional
+    # Cortex Code CLI install channel: stable or beta
+    cortex-channel: # optional, default is stable
+    # Cortex Code CLI version to install (e.g. 1.5.2). Use 'latest' for the newest in the channel.
+    cortex-version: # optional, default is latest
+    # Connection name written to connections.toml when configuring the Cortex Code CLI from OIDC
+    connection-name: # optional, default is default
+    # Optional inline Cortex Code prompt string to run after setup (only when cortex-code: true). Mutually exclusive with cortex-prompt-file. Leave both empty to install and configure only.
+    cortex-prompt: # optional, default is 
+    # Optional path to a file containing the Cortex Code prompt to run after setup (only when cortex-code: true). Mutually exclusive with cortex-prompt.
+    cortex-prompt-file: # optional, default is 
+    # Extra arguments appended to `cortex exec` when running cortex-prompt/cortex-prompt-file (e.g. '--max-turns 4 --output-format stream-json'). Space-separated; quoted arguments containing spaces are not supported.
+    cortex-prompt-args: # optional, default is 
+    # Enable OIDC authentication
+    use-oidc: # optional, default is false
+    # Name of the token environment variable for OIDC authentication. By default it is set for temporary connections (https://docs.snowflake.com/en/developer-guide/snowflake-cli/connecting/configure-connections#use-a-temporary-connection); change it to SNOWFLAKE_CONNECTIONS_<NAME>_TOKEN to work with named connections.
+    oidc-token-name: # optional, default is SNOWFLAKE_TOKEN
