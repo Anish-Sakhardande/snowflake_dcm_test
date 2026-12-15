@@ -1,0 +1,91 @@
+name: Snowflake CI/CD
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "**/*.sql"
+      - ".github/workflows/snowflake-cicd.yml"
+  workflow_dispatch:
+    inputs:
+      sql_file:
+        description: Repository-relative SQL file to execute
+        required: true
+        default: hello.sql
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check SQL changes
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          git diff --check "$BASE_SHA...$HEAD_SHA" -- '*.sql'
+
+          changed_sql="$(git diff --name-only --diff-filter=ACMRT "$BASE_SHA...$HEAD_SHA" -- '*.sql')"
+          while IFS= read -r file; do
+            [[ -z "$file" ]] && continue
+            if [[ ! -s "$file" ]]; then
+              echo "::error file=$file::SQL file is empty"
+              exit 1
+            fi
+          done <<< "$changed_sql"
+
+  deploy:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    concurrency:
+      group: snowflake-production
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      SNOWFLAKE_ACCOUNT: RO85437
+      SNOWFLAKE_USER: GITHUB_DEPLOY_SVC
+      SNOWFLAKE_ROLE: TEST_DB_DEPLOYER
+      SQL_FILE: ${{ inputs.sql_file }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Validate deployment settings and SQL file
+        run: |
+          set -euo pipefail
+          if [[ -z "$SNOWFLAKE_ACCOUNT" || -z "$SNOWFLAKE_USER" || -z "$SNOWFLAKE_ROLE" ]]; then
+            echo "::error::Snowflake account, user, and role must be configured in this workflow."
+            exit 1
+          fi
+          if [[ "$SQL_FILE" != *.sql || "$SQL_FILE" == /* || "$SQL_FILE" == *".."* || ! -f "$SQL_FILE" ]]; then
+            echo "::error::Select an existing repository-relative .sql file without parent-directory segments."
+            exit 1
+          fi
+
+      - name: Set up Snowflake CLI with OIDC
+        uses: snowflakedb/snowflake-actions@1160898243c351349621a6c2bac2e455ab1077b2
+        with:
+          use-oidc: true
+
+      - name: Test Snowflake connection
+        run: snow connection test -x
+
+      - name: Execute SQL deployment
+        run: snow sql -x -f "$SQL_FILE"
